@@ -9,6 +9,12 @@ YouTube automation for faceless channels: a YouTube channel that posts by itself
   <img src="https://img.shields.io/badge/uploads-private%20by%20default-d97706" alt="Uploads are private by default">
 </p>
 
+<p>
+  <img src="docs/demo.gif" width="300" alt="The first 9 seconds of a Short made by facelesskit: a hook badge, stock footage that changes every 3 seconds, and captions with the spoken word highlighted">
+</p>
+
+The first 9 seconds of a Short made from the first item in [`content/shorts.example.json`](content/shorts.example.json). The footage is from Pexels. The voice in this demo is the macOS system voice. A real run uses your ElevenLabs voice, which also gives exact word timing.
+
 It works for any topic you can write about: home buying tips, language lessons, history facts, product care. The examples in this repository are a home buying channel.
 
 ## What one run does
