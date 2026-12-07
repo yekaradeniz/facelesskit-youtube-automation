@@ -1,6 +1,6 @@
 # facelesskit
 
-A YouTube channel that posts by itself. You write the scripts in two JSON files. facelesskit makes the voice, finds stock footage, burns in captions that follow the voice word by word, and uploads: one Short a day, one long video a week.
+A YouTube channel that posts by itself. You give it a theme, or you write the scripts yourself in two JSON files. facelesskit makes the voice, finds stock footage, burns in captions that follow the voice word by word, and uploads: one Short a day, one long video a week.
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
@@ -38,6 +38,7 @@ short: tip-001 "Visit the house twice before you make an offer"
 - **It does not publish before you say so.** The default `privacy` is `private`. You change it to `public` in `channel.json` when you like what you see.
 - **It does not spend money on a run that cannot finish.** A missing key or a dead YouTube sign-in stops the run before any voice is bought. A voice line is bought once and cached, so a repeated run costs nothing.
 - **It does not read or change your channel.** It asks Google for one permission, `youtube.upload`. It cannot delete or edit videos or read comments. The only thing it changes after an upload is the thumbnail of the long video it just posted.
+- **It does not touch what you wrote.** `generate` adds new items after the existing ones. It never changes or removes an item, and it drops a new item whose title is already in the file.
 - **It does not pretend to be a person.** No random delays to hide the schedule, no scripted comments.
 
 ## What you need
@@ -49,6 +50,7 @@ short: tip-001 "Visit the house twice before you make an offer"
 | An ElevenLabs API key and a voice id | the voice, with character timing | paid per character. A Short is about 250 characters, a long video 2,000 to 4,000 |
 | A Pexels API key | the stock footage | free |
 | A Google Cloud project with the YouTube Data API | the upload | free. The default limit is 100 uploads a day |
+| An Anthropic API key (optional) | `generate` writes the scripts from a theme | paid per run, $0.33 at most. See step 4 |
 
 Nothing is installed with `npm`.
 
@@ -100,7 +102,47 @@ cp channel.example.json channel.json
 
 No music ships with this repository. Use tracks you have the right to use.
 
-### 4. Write the content
+### 4. Get the content
+
+There are two ways. You can mix them: both end in the same two files.
+
+**Let it write from a theme.** Get an API key at [platform.claude.com](https://platform.claude.com), then:
+
+```bash
+export ANTHROPIC_API_KEY="your key"
+```
+
+```bash
+node facelesskit.mjs generate "tips for first-time home buyers" --dry-run
+```
+
+```bash
+node facelesskit.mjs generate "tips for first-time home buyers"
+```
+
+```text
+generate: 30 Shorts on "tips for first-time home buyers"
+  answered by claude-opus-5-5: 1041 tokens in, 6212 tokens out
+  dropped "Why the survey matters more than the view": "hook" is 43 characters, the limit is 40
+  added 29 item(s) to content/shorts.json: short-20261207-01 to short-20261207-29
+  Read them before you post: the model can be wrong.
+```
+
+The numbers in that sample are an illustration. The first command sends nothing and shows what would be asked. The second sends one request and adds 30 Shorts to `content/shorts.json`, a month of daily posts. For long videos:
+
+```bash
+node facelesskit.mjs generate "tips for first-time home buyers" --format long
+```
+
+That adds 4 episodes of 5 items each to `content/long.json`, a month of weekly posts.
+
+- `--count N` asks for fewer: 30 Shorts or 4 episodes is the most one run writes. Run it again for more. The titles already in the file are sent along, so a second run does not repeat the first.
+- The texts are written in the `language` of `channel.json`. The search terms are always English.
+- Every new item passes the same checks as a hand-written one. An item that fails is dropped and named, the rest is kept.
+- One run is one request to Claude Opus 5.5 with at most 16,000 output tokens. At the list price of 2026-11-03 ($4 per million input tokens, $20 per million output tokens) that is $0.33 at most. `FACELESSKIT_MODEL` picks another Claude model.
+- **Read the items before they go out.** A language model can state something false with full confidence. You are the editor. The uploads are private by default for the same reason.
+
+**Or write it yourself.**
 
 ```bash
 cp content/shorts.example.json content/shorts.json
@@ -178,6 +220,8 @@ GitHub can start a scheduled run hours late. If the hour matters to you, trigger
 | `All N short items are posted` | The content file is used up. Add items. |
 | `No usable portrait clip on Pexels for: ...` | The search terms find nothing. Use plainer English terms, or add `fallback_queries`. |
 | `ffmpeg not found` | Install ffmpeg, or set `FFMPEG_PATH` to the binary. |
+| `The answer was cut off before it ended` | `generate` hit its output limit. Nothing was written. Ask for fewer items with `--count`. |
+| `No new item passed the content checks` | Every item `generate` got back broke a rule or repeated a title. Nothing was written. The lines above the error name each reason. |
 | `you asked for "public", YouTube set "private"` | See below. |
 
 ### Why is my video private?
@@ -190,14 +234,14 @@ A render needs a working folder for clips and subtitle files. The tool creates i
 
 ## How it was checked
 
-- 56 tests, standard library only: `node --test "tests/*.test.mjs"`. The network and ffmpeg are replaced by stand-ins, so the tests buy nothing and post nothing.
-- Two of the 56 run the real ffmpeg and render a real Short and a real long video with its thumbnail. They are skipped on a machine without ffmpeg.
+- 71 tests, standard library only: `node --test "tests/*.test.mjs"`. The network and ffmpeg are replaced by stand-ins, so the tests buy nothing and post nothing.
+- Two of the 71 run the real ffmpeg and render a real Short and a real long video with its thumbnail. They are skipped on a machine without ffmpeg.
 - On 2026-12-07 the Pexels search was run live: 3 search terms returned 45 vertical and 45 horizontal clips.
 - The tests leave no file behind. Measured at 0 leftovers for the full run and for a single file.
-- Not yet run against the live services: the ElevenLabs voice call, the YouTube upload, and the `auth` command on Google's real consent page. They are tested against stand-ins that answer in the documented format.
+- Not yet run against the live services: the ElevenLabs voice call, the YouTube upload, the `auth` command on Google's real consent page, and the `generate` request to the Claude API. They are tested against stand-ins that answer in the documented format.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Stock clips come from Pexels under the Pexels license. The voice comes from your ElevenLabs account under its terms.
+MIT. See [LICENSE](LICENSE). Stock clips come from Pexels under the Pexels license. The voice comes from your ElevenLabs account under its terms. Generated scripts come from your Anthropic account under its terms.
 
 Built by [Yunus Emre Karadeniz](https://github.com/yekaradeniz) at [Directz](https://directz.net).
