@@ -1,0 +1,29 @@
+[
+  {
+    "id": "episode-001",
+    "title": "3 Things to Check Before You Buy Your First Home",
+    "description": "Three checks that take one afternoon and can save you years of repair bills.",
+    "tags": ["home inspection", "buying a house"],
+    "intro_queries": ["modern house exterior", "family in front of house"],
+    "items": [
+      {
+        "title": "The roof",
+        "question": "Start with the part of the house that nobody looks at during a viewing, the roof.",
+        "answer": "Stand across the street and look at the roof line. It should be straight. Then go inside and look at the ceilings of the top floor. Brown rings and fresh paint in one corner both mean water has come through. Ask when the roof was last replaced and ask to see the invoice.",
+        "queries": ["house roof", "roof tiles close up", "ceiling water stain"]
+      },
+      {
+        "title": "The water pressure",
+        "question": "The second check takes thirty seconds and you can do it during the viewing.",
+        "answer": "Open the tap in the highest bathroom and flush the toilet at the same time. If the flow of water drops to a thin line, the pipes are old or too narrow. Replacing pipes means opening walls, and that cost belongs in your offer.",
+        "queries": ["bathroom tap running water", "plumber pipes", "shower water"]
+      },
+      {
+        "title": "The street at night",
+        "question": "The third check is not about the house at all. It is about the street.",
+        "answer": "Come back after dark on a weekday. Count the parked cars, listen for the road, and look at which windows are lit. You are not only buying a house. You are buying its evenings, and you can only see those in the evening.",
+        "queries": ["residential street night", "street lights houses", "cars parked street evening"]
+      }
+    ]
+  }
+]

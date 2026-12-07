@@ -1,0 +1,26 @@
+[
+  {
+    "id": "tip-001",
+    "title": "Visit the house twice before you make an offer",
+    "hook": "Visit it twice",
+    "question": "Did you see the house only once, on a sunny Saturday morning?",
+    "answer": "Go back on a weekday evening. You will hear the traffic, see where the neighbours park, and learn how dark the street gets. One hour can change what you are willing to pay.",
+    "queries": ["house exterior evening", "street traffic night", "couple viewing house"]
+  },
+  {
+    "id": "tip-002",
+    "title": "Look at the roof before you look at the kitchen",
+    "hook": "Roof first",
+    "question": "What is the first thing you look at when you walk into a house for sale?",
+    "answer": "Most people look at the kitchen. Look up instead. A new kitchen costs less than a new roof, and stains on the ceiling tell you the roof has leaked before.",
+    "queries": ["house roof", "ceiling water stain", "roof inspection"]
+  },
+  {
+    "id": "tip-003",
+    "title": "Ask why the owner is selling",
+    "hook": "Ask this question",
+    "question": "There is one question most buyers never ask the seller.",
+    "answer": "Ask why they are selling, and ask how long the house has been on the market. A seller who has already bought another place is in a hurry, and a hurry is your room to negotiate.",
+    "queries": ["real estate agent talking", "house for sale sign", "handshake house keys"]
+  }
+]

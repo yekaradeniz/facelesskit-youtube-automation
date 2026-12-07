@@ -1,0 +1,19 @@
+{
+  "name": "facelesskit",
+  "version": "0.1.0",
+  "description": "A YouTube channel that posts by itself: one Short a day and one long video a week, from two JSON files.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "facelesskit": "facelesskit.mjs"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "short": "node facelesskit.mjs short",
+    "long": "node facelesskit.mjs long"
+  }
+}

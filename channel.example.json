@@ -1,0 +1,22 @@
+{
+  "name": "First Home Notes",
+  "language": "en",
+  "privacy": "private",
+  "category_id": "27",
+  "made_for_kids": false,
+  "tags": ["real estate", "first time buyer", "home buying tips"],
+  "description_footer": "New tip every day. Nothing here is legal or financial advice.",
+  "accent_color": "#FFE14D",
+  "font": "Arial",
+  "music_dir": "music",
+  "fallback_queries": ["modern house exterior", "house keys", "empty apartment interior"],
+  "voice": {
+    "voice_id": "YOUR_ELEVENLABS_VOICE_ID",
+    "model": "eleven_multilingual_v2",
+    "speed": 1.0
+  },
+  "cta": {
+    "kicker": "Found this useful?",
+    "sub": "A new home buying tip every day"
+  }
+}
