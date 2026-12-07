@@ -1,6 +1,6 @@
-# facelesskit
+# facelesskit: YouTube automation
 
-A YouTube channel that posts by itself. You give it a theme, or you write the scripts yourself in two JSON files. facelesskit makes the voice, finds stock footage, burns in captions that follow the voice word by word, and uploads: one Short a day, one long video a week.
+YouTube automation for faceless channels: a YouTube channel that posts by itself. You give it a theme, or you write the scripts yourself in two JSON files. facelesskit makes the voice, finds stock footage, burns in captions that follow the voice word by word, and uploads: one Short a day, one long video a week.
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>

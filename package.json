@@ -1,7 +1,7 @@
 {
   "name": "facelesskit",
   "version": "0.1.0",
-  "description": "A YouTube channel that posts by itself: one Short a day and one long video a week, from two JSON files.",
+  "description": "YouTube automation for faceless channels: one Short a day and one long video a week, from two JSON files.",
   "type": "module",
   "private": true,
   "license": "MIT",
