@@ -38,7 +38,7 @@ short: tip-001 "Visit the house twice before you make an offer"
 - **It does not publish before you say so.** The default `privacy` is `private`. You change it to `public` in `channel.json` when you like what you see.
 - **It does not spend money on a run that cannot finish.** A missing key or a dead YouTube sign-in stops the run before any voice is bought. A voice line is bought once and cached, so a repeated run costs nothing.
 - **It does not read or change your channel.** It asks Google for one permission, `youtube.upload`. It cannot delete or edit videos or read comments. The only thing it changes after an upload is the thumbnail of the long video it just posted.
-- **It does not touch what you wrote.** `generate` adds new items after the existing ones. It never changes or removes an item, and it drops a new item whose title is already in the file.
+- **It does not touch what you wrote.** `add` puts new items after the existing ones. It never changes or removes an item, and it drops a new item whose title is already in the file.
 - **It does not pretend to be a person.** No random delays to hide the schedule, no scripted comments.
 
 ## What you need
@@ -50,8 +50,6 @@ short: tip-001 "Visit the house twice before you make an offer"
 | An ElevenLabs API key and a voice id | the voice, with character timing | paid per character. A Short is about 250 characters, a long video 2,000 to 4,000 |
 | A Pexels API key | the stock footage | free |
 | A Google Cloud project with the YouTube Data API | the upload | free. The default limit is 100 uploads a day |
-| An Anthropic API key (optional) | `generate` writes the scripts from a theme | paid per run, $0.33 at most. See step 4 |
-
 Nothing is installed with `npm`.
 
 ## Setup
@@ -106,41 +104,43 @@ No music ships with this repository. Use tracks you have the right to use.
 
 There are two ways. You can mix them: both end in the same two files.
 
-**Let it write from a theme.** Get an API key at [platform.claude.com](https://platform.claude.com), then:
+**Let your AI assistant write it from a theme.** Use the assistant you already have: Claude, ChatGPT, Gemini or another. facelesskit calls no AI service itself, so this step needs no key and costs nothing extra.
 
-```bash
-export ANTHROPIC_API_KEY="your key"
-```
-
-```bash
-node facelesskit.mjs generate "tips for first-time home buyers" --dry-run
-```
+1. Print the prompt:
 
 ```bash
 node facelesskit.mjs generate "tips for first-time home buyers"
 ```
 
-```text
-generate: 30 Shorts on "tips for first-time home buyers"
-  answered by claude-opus-5-5: 1041 tokens in, 6212 tokens out
-  dropped "Why the survey matters more than the view": "hook" is 43 characters, the limit is 40
-  added 29 item(s) to content/shorts.json: short-20261207-01 to short-20261207-29
-  Read them before you post: the model can be wrong.
+2. Paste the printed text into your assistant. Save its answer to a file, for example `answer.json`. Copying the whole answer is fine: text around the JSON is ignored.
+
+3. Check the answer and add it:
+
+```bash
+node facelesskit.mjs add answer.json
 ```
 
-The numbers in that sample are an illustration. The first command sends nothing and shows what would be asked. The second sends one request and adds 30 Shorts to `content/shorts.json`, a month of daily posts. For long videos:
+```text
+dropped "Why the survey matters more than the view": "hook" is 43 characters, the limit is 40
+added 29 item(s) to content/shorts.json: short-20261207-01 to short-20261207-29
+Read them before you post: an assistant can be wrong.
+```
+
+That sample is an illustration. The prompt asks for 30 Shorts, a month of daily posts. For long videos:
 
 ```bash
 node facelesskit.mjs generate "tips for first-time home buyers" --format long
 ```
 
-That adds 4 episodes of 5 items each to `content/long.json`, a month of weekly posts.
+That prompt asks for 4 episodes of 5 items each, a month of weekly posts. `add` sees by itself whether an answer holds Shorts or episodes.
 
-- `--count N` asks for fewer: 30 Shorts or 4 episodes is the most one run writes. Run it again for more. The titles already in the file are sent along, so a second run does not repeat the first.
-- The texts are written in the `language` of `channel.json`. The search terms are always English.
+- `--count N` changes how many items the prompt asks for.
+- The prompt lists the titles already in the file, so a second round does not repeat the first.
+- The prompt asks for the texts in the `language` of `channel.json`. The search terms are always English.
 - Every new item passes the same checks as a hand-written one. An item that fails is dropped and named, the rest is kept.
-- One run is one request to Claude Opus 5.5 with at most 16,000 output tokens. At the list price of 2026-11-03 ($4 per million input tokens, $20 per million output tokens) that is $0.33 at most. `FACELESSKIT_MODEL` picks another Claude model.
-- **Read the items before they go out.** A language model can state something false with full confidence. You are the editor. The uploads are private by default for the same reason.
+- `add --dry-run` shows what would be added and writes nothing.
+- If you work in this folder with a coding agent such as Claude Code, ask it for the content directly. [`CLAUDE.md`](CLAUDE.md) tells it to use the same two commands.
+- **Read the items before they go out.** An assistant can state something false with full confidence. You are the editor. The uploads are private by default for the same reason.
 
 **Or write it yourself.**
 
@@ -220,8 +220,8 @@ GitHub can start a scheduled run hours late. If the hour matters to you, trigger
 | `All N short items are posted` | The content file is used up. Add items. |
 | `No usable portrait clip on Pexels for: ...` | The search terms find nothing. Use plainer English terms, or add `fallback_queries`. |
 | `ffmpeg not found` | Install ffmpeg, or set `FFMPEG_PATH` to the binary. |
-| `The answer was cut off before it ended` | `generate` hit its output limit. Nothing was written. Ask for fewer items with `--count`. |
-| `No new item passed the content checks` | Every item `generate` got back broke a rule or repeated a title. Nothing was written. The lines above the error name each reason. |
+| `the file holds no valid JSON` | The assistant's answer was cut off or changed by hand. Nothing was written. Ask the assistant again, with a smaller `--count` if the answer stopped half way. |
+| `No new item passed the content checks` | Every item in the answer broke a rule or repeated a title. Nothing was written. The lines above the error name each reason. |
 | `you asked for "public", YouTube set "private"` | See below. |
 
 ### Why is my video private?
@@ -238,10 +238,9 @@ A render needs a working folder for clips and subtitle files. The tool creates i
 - Two of the 71 run the real ffmpeg and render a real Short and a real long video with its thumbnail. They are skipped on a machine without ffmpeg.
 - On 2026-12-07 the Pexels search was run live: 3 search terms returned 45 vertical and 45 horizontal clips.
 - The tests leave no file behind. Measured at 0 leftovers for the full run and for a single file.
-- Not yet run against the live services: the ElevenLabs voice call, the YouTube upload, the `auth` command on Google's real consent page, and the `generate` request to the Claude API. They are tested against stand-ins that answer in the documented format.
+- Not yet run against the live services: the ElevenLabs voice call, the YouTube upload, and the `auth` command on Google's real consent page. They are tested against stand-ins that answer in the documented format.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Stock clips come from Pexels under the Pexels license. The voice comes from your ElevenLabs account under its terms. Generated scripts come from your Anthropic account under its terms.
-
+MIT. See [LICENSE](LICENSE). Stock clips come from Pexels under the Pexels license. The voice comes from your ElevenLabs account under its terms.
 Built by [Yunus Emre Karadeniz](https://github.com/yekaradeniz) at [Directz](https://directz.net).

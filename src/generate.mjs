@@ -1,40 +1,15 @@
-// generate: turns a theme into content items and adds them to the content
-// file. One paid request to the Claude API per run. Existing items are never
-// changed, and every new item passes the same checks as a hand-written one.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+// generate and add: content written by the AI assistant you already use.
+// `generate` prints a ready prompt. You paste it into your assistant and save
+// the answer to a file. `add` checks that answer and adds the items that pass
+// to the content file. No network, no key, no cost. Existing items are never
+// changed.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { readJson, checkChannel, checkShorts, checkLong, SHORT_MAX_CHARS } from './config.mjs';
-import { request } from './http.mjs';
 
-export const API_URL = 'https://api.anthropic.com/v1/messages';
-export const API_VERSION = '2026-10-21';
-export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
-export const DEFAULT_MODEL = 'claude-opus-5-5';
-export const MAX_TOKENS = 16000;
 export const THEME_MAX = 300;
 export const ITEMS_PER_EPISODE = 5;
-export const COUNTS = { short: { standard: 30, max: 30 }, long: { standard: 4, max: 4 } };
-
-const texts = { type: 'array', items: { type: 'string' } };
-const object = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const string = { type: 'string' };
-
-export function schemaFor(format) {
-  if (format === 'short') {
-    return object({
-      items: { type: 'array', items: object({ title: string, hook: string, question: string, answer: string, queries: texts, description: string, tags: texts }) },
-    });
-  }
-  return object({
-    episodes: {
-      type: 'array',
-      items: object({
-        title: string, description: string, tags: texts, intro_queries: texts,
-        items: { type: 'array', items: object({ title: string, question: string, answer: string, queries: texts }) },
-      }),
-    },
-  });
-}
+export const COUNTS = { short: { standard: 30, max: 100 }, long: { standard: 4, max: 20 } };
 
 const SHARED_RULES = `Rules for every text:
 - Write "title", "hook", "question", "answer", "description" and "tags" in the channel language.
@@ -45,7 +20,12 @@ const SHARED_RULES = `Rules for every text:
 - Every item covers a different point. Do not repeat a title from the list of existing titles, and do not rephrase one.
 - "title" is the YouTube title: 70 characters at most. "description" is 1 or 2 sentences. "tags" holds 3 to 5 short search phrases.`;
 
-export function systemPrompt(format) {
+const SHAPES = {
+  short: `{"items": [{"title": "...", "hook": "...", "question": "...", "answer": "...", "queries": ["...", "...", "..."], "description": "...", "tags": ["...", "...", "..."]}]}`,
+  long: `{"episodes": [{"title": "...", "description": "...", "tags": ["...", "...", "..."], "intro_queries": ["...", "..."], "items": [{"title": "...", "question": "...", "answer": "...", "queries": ["...", "...", "..."]}]}]}`,
+};
+
+function rules(format) {
   if (format === 'short') {
     return `You write scripts for a YouTube channel that posts vertical Shorts with a voice, stock footage and captions. No person appears on screen.
 
@@ -53,9 +33,7 @@ One Short is one item:
 - "hook": the badge on the first frame. 30 characters at most. It makes the viewer stay.
 - "question": one or two spoken sentences that open the Short and name the problem.
 - "answer": the spoken body. "question" and "answer" together are 200 to 320 characters, and never more than ${SHORT_MAX_CHARS}.
-- "queries": 3 search terms.
-
-${SHARED_RULES}`;
+- "queries": 3 search terms.`;
   }
   return `You write scripts for a YouTube channel that posts horizontal videos with a voice, stock footage and captions. No person appears on screen.
 
@@ -65,54 +43,49 @@ One video is one episode: a title card, then ${ITEMS_PER_EPISODE} items. Each it
 - Item "title": 2 to 5 words, shown as the chapter header.
 - Item "question": one or two spoken sentences that introduce the point.
 - Item "answer": the spoken body, 350 to 600 characters.
-- Item "queries": 3 search terms.
-
-${SHARED_RULES}`;
+- Item "queries": 3 search terms.`;
 }
 
-export function userPrompt({ format, theme, count, channel, existingTitles }) {
+/** The full prompt for an AI assistant. */
+export function promptFor({ format, theme, count, channel, existingTitles }) {
   const unit = format === 'short' ? 'Shorts' : `episodes of ${ITEMS_PER_EPISODE} items each`;
   const existing = existingTitles.length ? existingTitles.map((t) => `- ${t}`).join('\n') : '(none)';
-  return `Channel name: ${channel.name}
+  return `${rules(format)}
+
+${SHARED_RULES}
+
+Channel name: ${channel.name}
 Channel language: ${channel.language}
 Theme: ${theme}
 
 Write ${count} ${unit} on this theme.
 
 Existing titles:
-${existing}`;
+${existing}
+
+Answer with one JSON code block and nothing else, in exactly this shape:
+${SHAPES[format]}`;
 }
 
-/** One request to the Claude API. Returns {items, usage, model}. */
-export async function askModel({ format, theme, count, channel, existingTitles, apiKey, model = DEFAULT_MODEL, fetchFn, sleep }) {
-  const headers = { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': API_VERSION };
-  const body = {
-    model,
-    max_tokens: MAX_TOKENS,
-    system: systemPrompt(format),
-    messages: [{ role: 'user', content: userPrompt({ format, theme, count, channel, existingTitles }) }],
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: schemaFor(format) } },
-  };
-  // If a safety check declines the request, the API reruns it on a fallback model in the same call.
-  if (model === DEFAULT_MODEL) {
-    headers['anthropic-beta'] = FALLBACK_BETA;
-    body.fallbacks = 'default';
-  }
-  // One retry only: a repeated request is a second paid generation.
-  const res = await request(fetchFn, API_URL, { method: 'POST', headers, body: JSON.stringify(body) }, { label: 'Claude API', retries: 1, sleep });
-  const message = await res.json();
-  if (message.stop_reason === 'refusal') throw new Error('The model declined this theme. Reword the theme and run again.');
-  if (message.stop_reason === 'max_tokens') throw new Error('The answer was cut off before it ended. Ask for fewer items with --count.');
-  const block = (message.content ?? []).find((b) => b.type === 'text');
+/**
+ * Reads what an assistant answered: plain JSON, or JSON inside other text or a
+ * code block. Returns {format, items}.
+ */
+export function readAnswer(raw) {
+  const text = String(raw);
+  const starts = [text.indexOf('{'), text.indexOf('[')].filter((i) => i >= 0);
+  const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
+  if (!starts.length || end < 0) throw new Error('the file holds no JSON');
   let data;
   try {
-    data = JSON.parse(block?.text ?? '');
-  } catch {
-    throw new Error('The model answered with text that is not valid JSON. Nothing was written.');
+    data = JSON.parse(text.slice(Math.min(...starts), end + 1));
+  } catch (e) {
+    throw new Error(`the file holds no valid JSON: ${e.message}`);
   }
-  const items = format === 'short' ? data.items : data.episodes;
-  if (!Array.isArray(items)) throw new Error('The model answer holds no list of items. Nothing was written.');
-  return { items, usage: message.usage ?? {}, model: message.model ?? model };
+  if (data && !Array.isArray(data) && Array.isArray(data.episodes)) return { format: 'long', items: data.episodes };
+  if (data && !Array.isArray(data) && Array.isArray(data.items)) return { format: 'short', items: data.items };
+  if (Array.isArray(data) && data.length) return { format: data[0] && Array.isArray(data[0].items) ? 'long' : 'short', items: data };
+  throw new Error('the JSON holds no list of items');
 }
 
 const same = (title) => String(title ?? '').trim().toLowerCase();
@@ -134,7 +107,8 @@ export function acceptNew(format, existing, fresh, today) {
     if (titles.has(same(title))) { dropped.push({ title, reason: 'the title already exists' }); continue; }
     let id;
     do { id = `${format}-${stamp}-${String(++n).padStart(2, '0')}`; } while (ids.has(id));
-    const item = { id, ...raw };
+    // The id comes first in the file, and an id the assistant made up is replaced.
+    const item = { id, ...raw, id };
     try {
       check([item]);
     } catch (e) {
@@ -149,13 +123,20 @@ export function acceptNew(format, existing, fresh, today) {
   return { added, dropped };
 }
 
+function contentFile(root, format) {
+  const name = format === 'short' ? 'shorts.json' : 'long.json';
+  const file = join(root, 'content', name);
+  const what = `${format === 'short' ? 'shorts' : 'long'} content`;
+  const existing = existsSync(file) ? (format === 'short' ? checkShorts : checkLong)(readJson(file, what)) : [];
+  return { name, file, existing };
+}
+
 /**
- * @param opts {root, theme, format, count, dryRun}
- * @param deps {fetchFn, env, log, today, sleep}
+ * Prints the prompt for an AI assistant.
+ * @param opts {root, theme, format, count}
+ * @param deps {log}
  */
-export async function generate(opts, deps) {
-  const { root, dryRun } = opts;
-  const { fetchFn, env, log, today, sleep } = deps;
+export function generate(opts, deps) {
   const format = opts.format ?? 'short';
   if (format !== 'short' && format !== 'long') throw new Error('--format must be "short" or "long"');
   const theme = String(opts.theme ?? '').trim();
@@ -163,38 +144,36 @@ export async function generate(opts, deps) {
   if (theme.length > THEME_MAX) throw new Error(`the theme is ${theme.length} characters, the limit is ${THEME_MAX}`);
   const { standard, max } = COUNTS[format];
   const count = opts.count ?? standard;
-  if (!Number.isInteger(count) || count < 1 || count > max) throw new Error(`--count must be between 1 and ${max} for ${format}. Run again for more.`);
+  if (!Number.isInteger(count) || count < 1 || count > max) throw new Error(`--count must be between 1 and ${max} for ${format}`);
+  const channel = checkChannel(readJson(join(opts.root, 'channel.json'), 'channel.json'));
+  const { existing } = contentFile(opts.root, format);
+  const prompt = promptFor({ format, theme, count, channel, existingTitles: existing.map((item) => item.title) });
+  deps.log(prompt);
+  return { prompt, count };
+}
 
-  // Everything that can fail without the API is checked before the paid request.
-  const channel = checkChannel(readJson(join(root, 'channel.json'), 'channel.json'));
-  const name = format === 'short' ? 'shorts.json' : 'long.json';
-  const file = join(root, 'content', name);
-  const what = `${format === 'short' ? 'shorts' : 'long'} content`;
-  const existing = existsSync(file) ? (format === 'short' ? checkShorts : checkLong)(readJson(file, what)) : [];
-  const model = env.FACELESSKIT_MODEL || DEFAULT_MODEL;
-  const unit = format === 'short' ? 'Shorts' : 'long episodes';
-
-  if (dryRun) {
-    log('DRY RUN: no request is sent, nothing is written.');
-    log(`would ask ${model} for ${count} ${unit} on "${theme}" in language "${channel.language}"`);
-    log(`content/${name} holds ${existing.length} item(s). They stay as they are.`);
-    return { dryRun: true, count };
-  }
-  if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY not set');
-
-  log(`generate: ${count} ${unit} on "${theme}"`);
-  const answer = await askModel({
-    format, theme, count, channel, existingTitles: existing.map((item) => item.title),
-    apiKey: env.ANTHROPIC_API_KEY, model, fetchFn, sleep,
-  });
-  log(`  answered by ${answer.model}: ${answer.usage.input_tokens ?? '?'} tokens in, ${answer.usage.output_tokens ?? '?'} tokens out`);
-
-  const { added, dropped } = acceptNew(format, existing, answer.items, today);
-  for (const d of dropped) log(`  dropped "${d.title ?? '(no title)'}": ${d.reason}`);
+/**
+ * Checks an assistant's answer and adds the items that pass.
+ * @param opts {root, file, dryRun}
+ * @param deps {log, today}
+ */
+export function add(opts, deps) {
+  const { log, today } = deps;
+  if (!opts.file) throw new Error('add needs a file, for example: add answer.json');
+  const path = resolve(opts.file);
+  if (!existsSync(path)) throw new Error(`file not found: ${path}`);
+  const { format, items } = readAnswer(readFileSync(path, 'utf-8'));
+  const { name, file, existing } = contentFile(opts.root, format);
+  const { added, dropped } = acceptNew(format, existing, items, today);
+  for (const d of dropped) log(`dropped "${d.title ?? '(no title)'}": ${d.reason}`);
   if (added.length === 0) throw new Error('No new item passed the content checks. Nothing was written.');
+  if (opts.dryRun) {
+    log(`DRY RUN: ${added.length} item(s) would be added to content/${name}. Nothing was written.`);
+    return { dryRun: true, added: added.map((item) => item.id), dropped: dropped.length };
+  }
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify([...existing, ...added], null, 2) + '\n');
-  log(`  added ${added.length} item(s) to content/${name}: ${added[0].id} to ${added[added.length - 1].id}`);
-  log('  Read them before you post: the model can be wrong.');
+  log(`added ${added.length} item(s) to content/${name}: ${added[0].id} to ${added[added.length - 1].id}`);
+  log('Read them before you post: an assistant can be wrong.');
   return { added: added.map((item) => item.id), dropped: dropped.length };
 }

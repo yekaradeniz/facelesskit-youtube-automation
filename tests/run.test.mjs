@@ -216,7 +216,7 @@ test('the log says so when YouTube sets another privacy than asked', async (t) =
 
 test('command line: options, unknown input, and the dry run switch from the environment', async (t) => {
   assert.deepEqual({ ...parseArgs(['short', '--dry-run', '--id', 's2', '--no-upload', '--force']), root: null },
-    { command: 'short', dryRun: true, upload: false, force: true, id: 's2', root: null, theme: null, format: 'short', count: null });
+    { command: 'short', dryRun: true, upload: false, force: true, id: 's2', root: null, theme: null, file: null, format: 'short', count: null });
   assert.throws(() => parseArgs(['publish']), /unknown command: publish/);
   assert.throws(() => parseArgs(['short', '--now']), /unknown option: --now/);
   assert.throws(() => parseArgs(['short', '--id']), /--id needs a value/);

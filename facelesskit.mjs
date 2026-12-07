@@ -8,14 +8,15 @@ import { join, resolve } from 'node:path';
 import { run } from './src/run.mjs';
 import { auth, TOKEN_FILE } from './src/youtube.mjs';
 import { ffmpegRunner } from './src/render.mjs';
-import { generate } from './src/generate.mjs';
+import { generate, add } from './src/generate.mjs';
 
 const USAGE = `usage:
   node facelesskit.mjs auth                 sign in to YouTube once
   node facelesskit.mjs short [options]      make and post the next Short
   node facelesskit.mjs long  [options]      make and post the next long video
   node facelesskit.mjs generate "THEME" [options]
-                                            write new content items on a theme
+                                            print a prompt for your AI assistant
+  node facelesskit.mjs add FILE             check the assistant's answer and add it
 
 options:
   --dry-run      show what would happen. No voice is bought, nothing is uploaded.
@@ -26,12 +27,11 @@ options:
 
 options for generate:
   --format F     short (default) or long
-  --count N      how many items: up to 30 Shorts or 4 long episodes per run
-  --dry-run      show what would be asked. No request is sent.`;
+  --count N      how many items to ask for (default: 30 Shorts or 4 long episodes)`;
 
 export function parseArgs(argv) {
   const [command, ...rest] = argv;
-  const opts = { command, dryRun: false, upload: true, force: false, id: null, root: '.', theme: null, format: 'short', count: null };
+  const opts = { command, dryRun: false, upload: true, force: false, id: null, root: '.', theme: null, file: null, format: 'short', count: null };
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--dry-run') opts.dryRun = true;
@@ -46,9 +46,10 @@ export function parseArgs(argv) {
       else if (!/^\d+$/.test(value)) throw new Error('--count needs a whole number');
       else opts.count = Number(value);
     } else if (command === 'generate' && !a.startsWith('--') && opts.theme === null) opts.theme = a;
+    else if (command === 'add' && !a.startsWith('--') && opts.file === null) opts.file = a;
     else throw new Error(`unknown option: ${a}`);
   }
-  if (!['auth', 'short', 'long', 'generate'].includes(command)) throw new Error(command ? `unknown command: ${command}` : 'no command given');
+  if (!['auth', 'short', 'long', 'generate', 'add'].includes(command)) throw new Error(command ? `unknown command: ${command}` : 'no command given');
   opts.root = resolve(opts.root);
   return opts;
 }
@@ -81,7 +82,9 @@ export async function main(argv, deps = {}) {
         tokenPath: join(opts.root, TOKEN_FILE), fetchFn, log, openBrowser: deps.openBrowser ?? openBrowser,
       });
     } else if (opts.command === 'generate') {
-      await generate(opts, { fetchFn, env, log, today: deps.today ?? new Date().toISOString().slice(0, 10), sleep: deps.sleep });
+      generate(opts, { log });
+    } else if (opts.command === 'add') {
+      add(opts, { log, today: deps.today ?? new Date().toISOString().slice(0, 10) });
     } else {
       await run(opts.command, opts, {
         fetchFn, env, log,

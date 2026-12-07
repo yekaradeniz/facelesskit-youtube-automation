@@ -1,6 +1,6 @@
 # facelesskit
 
-A YouTube channel that posts by itself: one Short a day and one long video a week, from two JSON files. `generate` fills those files from a theme with one request to the Claude API. Node 20+, no npm dependency, ffmpeg on the machine.
+A YouTube channel that posts by itself: one Short a day and one long video a week, from two JSON files. `generate` prints a prompt for the user's own AI assistant, `add` checks the answer and adds it. The tool calls no AI service. Node 20+, no npm dependency, ffmpeg on the machine.
 
 ## MAIN LAW: leave no temporary file or folder behind
 
@@ -17,8 +17,8 @@ This applies to every agent, every session and every subagent working in this re
 1. **Nothing is posted twice.** One video per format per day, one post per item. An upload whose result is unknown blocks the day until a person looks. `tests/run.test.mjs`.
 2. **Private until you say otherwise.** The default `privacy` is `private`. `tests/config.test.mjs`.
 3. **No secret on screen.** No key or token appears in a log line or an error. `auth` writes the refresh token to a file with mode 600. `tests/services.test.mjs`, `tests/run.test.mjs`.
-4. **No money spent before the run can finish.** Missing keys and a dead YouTube sign-in stop the run before any voice is bought. A voice line is bought once and cached. `generate` checks the theme, `channel.json` and the existing content file before its one paid request. `tests/run.test.mjs`, `tests/services.test.mjs`, `tests/generate.test.mjs`.
-5. **Written content is never changed.** `generate` only adds items after the existing ones, and only items that pass the checks in `src/config.mjs`. A refused, cut off or broken answer writes nothing. `tests/generate.test.mjs`.
+4. **No money spent before the run can finish.** Missing keys and a dead YouTube sign-in stop the run before any voice is bought. A voice line is bought once and cached. `generate` and `add` make no network call. `tests/run.test.mjs`, `tests/services.test.mjs`, `tests/generate.test.mjs`.
+5. **Written content is never changed.** `add` only puts items after the existing ones, and only items that pass the checks in `src/config.mjs`. A cut off or broken answer writes nothing. `tests/generate.test.mjs`.
 
 ## Before writing code, two questions
 
@@ -27,7 +27,14 @@ This applies to every agent, every session and every subagent working in this re
 
 Never simplified away: the content checks in `src/config.mjs`, the state that stops a second post, the retry on temporary errors, the five promises above.
 
-The Claude API is called over plain HTTP through `request`, not through the SDK, to keep the tool free of npm dependencies. The request shape lives in `askModel` in `src/generate.mjs`. Check it against the official API reference before changing it: model ids and parameters change.
+## When the user asks you to write content
+
+You are the AI assistant here. Do not write into `content/*.json` by hand.
+
+1. Run `node facelesskit.mjs generate "THEME"` (add `--format long` for episodes) and follow the rules it prints.
+2. Write your answer as JSON to a file in the scratchpad.
+3. Run `node facelesskit.mjs add FILE`. Fix and repeat for every item it drops.
+4. Delete your answer file. Tell the user to read the new items before they post.
 
 Not in this tool on purpose: random delays that hide automation, scripted comments on your own videos, anything that reads or edits existing videos.
 
@@ -51,4 +58,4 @@ The target is 0.
 
 ## Live check
 
-`node facelesskit.mjs short --dry-run` calls nobody. `--no-upload` buys voice and renders, and posts nothing. Never run without one of the two to test: a real run posts a real video. `generate "theme" --dry-run` sends nothing. Without `--dry-run` it is a paid request.
+`node facelesskit.mjs short --dry-run` calls nobody. `--no-upload` buys voice and renders, and posts nothing. Never run without one of the two to test: a real run posts a real video.
